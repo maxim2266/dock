@@ -245,14 +245,15 @@ const char usage_string[] =
 "  -n,--notify\n"
 "      Send SIGHUP to all remaining processes when CMD terminates.\n"
 "  --append-log FILE\n"
-"      Append log to the given FILE instead of writing to STDERR.\n"
+"      Redirect STDERR and append to the given FILE.\n"
 "  --replace-log FILE\n"
-"      Write log to the given FILE instead of STDERR.\n"
+"      Redirect STDERR to the given FILE.\n"
 "  --rotate-log FILE\n"
-"      Write log to the given FILE instead of STDERR.\n"
-"      Rename previous log file if one exists.\n"
+"      Redirect STDERR to the given FILE. Rename previous log file if one exists.\n"
+"      Old log name is constructed as the current UTC timestamp formatted like\n"
+"      \"YYYY-MM-DD_hh-mm-ss-nnnnnnnnn.log\".\n"
 "  -v,--verbose\n"
-"      More verbose output; may be given twice.\n"
+"      More verbose output; may be given more than once.\n"
 "  -h,--help\n"
 "      Show this help and exit.\n";
 
@@ -388,7 +389,7 @@ int main(int argc, char* argv[]) {
 			else
 				continue;
 
-			// process termination action
+			// main command termination
 			if (pid == child_pid) {
 				child_pid = 0;
 				exit_code = status;
