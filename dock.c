@@ -306,7 +306,7 @@ int main(int argc, char* argv[]) {
 
 			case 'h':
 				// help
-				fwrite(usage_string, sizeof(usage_string) - 1, 1, stderr);
+				(void)!write(STDERR_FILENO, usage_string, sizeof(usage_string) - 1);
 				return EXIT_FAILURE;
 
 			case '?':

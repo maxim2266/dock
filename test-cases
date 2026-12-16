@@ -1,0 +1,95 @@
+#!/bin/sh
+# tests for dock
+
+set -u
+
+FAIL=0
+
+ok()   { printf 'ok   - %s\n' "$1"; }
+fail() { printf 'FAIL - %s\n' "$1"; FAIL=1; }
+
+# assert_eq EXPECTED ACTUAL NAME
+assert_eq() {
+    if [ "$1" = "$2" ]
+	then ok "$3"
+	else fail "$3 (expected '$1', got '$2')"
+	fi
+}
+
+# --- 1. exit code passthrough ---------------------------------------------
+/bin/dock /bin/true ; assert_eq 0 "$?" "exit code 0 passthrough"
+/bin/dock /bin/false; assert_eq 1 "$?" "exit code 1 passthrough"
+/bin/dock sh -c 'exit 42'; assert_eq 42 "$?" "exit code 42 passthrough"
+
+# --- 2. signal forwarding: handled signal yields child's exit code --------
+rm -f /tmp/term_ready
+/bin/dock sh -c 'trap "exit 0" TERM; touch /tmp/term_ready; while :; do sleep 0.1; done' &
+DPID=$!
+while [ ! -e /tmp/term_ready ]; do sleep 0.05; done
+kill -TERM "$DPID"
+wait "$DPID"
+assert_eq 0 "$?" "handled SIGTERM returns child's exit 0"
+
+# --- 3. wait for all descendants ------------------------------------------
+T0=$(date +%s)
+/bin/dock sh -c 'sleep 2 & exit 0'
+T1=$(date +%s)
+if [ $((T1 - T0)) -ge 2 ]
+then ok "waits for backgrounded descendant"
+else fail "waits for backgrounded descendant (elapsed $((T1 - T0))s)"
+fi
+
+# --- 4. --notify sends SIGHUP to descendants on main exit -----------------
+rm -f /tmp/hup_got
+/bin/dock --notify sh -c \
+    'sh -c "trap \"touch /tmp/hup_got; exit 0\" HUP; sleep 10" & sleep 0.3; exit 0'
+if [ -e /tmp/hup_got ]
+then ok "--notify sends SIGHUP to descendants"
+else fail "--notify sends SIGHUP to descendants"
+fi
+
+# --- 5. log redirection: dock log and child stderr both go to file --------
+rm -f /tmp/dock.log
+/bin/dock -vv --append-log /tmp/dock.log -v /bin/echo hi >/dev/null 2>&1
+if [ -s /tmp/dock.log ]
+then ok "--append-log creates non-empty log"
+else fail "--append-log creates non-empty log"
+fi
+
+rm -f /tmp/child.err
+/bin/dock --replace-log /tmp/child.err sh -c 'echo child-stderr >&2'
+if grep -q child-stderr /tmp/child.err
+then ok "child stderr redirected to file"
+else fail "child stderr redirected to file"
+fi
+
+# --- 6. rotation: second run renames first log ----------------------------
+rm -f /tmp/rot.log
+# clean up any prior timestamped logs from earlier runs
+find /tmp -maxdepth 1 -name '20??-??-??_??-??-??-*.log' -delete
+
+/bin/dock --rotate-log /tmp/rot.log -vv /bin/true
+/bin/dock --rotate-log /tmp/rot.log -vv /bin/true
+
+ROTATED=$(find /tmp -maxdepth 1 -name '20??-??-??_??-??-??-*.log' | head -n1)
+if [ -n "$ROTATED" ]
+then ok "--rotate-log renamed previous log to $(basename "$ROTATED")"
+else fail "--rotate-log did not produce a timestamped log"
+fi
+
+# --- 7. zombie reaping -----------------------------------------------------
+/bin/dock sh -c 'for i in 1 2 3 4 5; do (sleep 0.1) & done; sleep 2' &
+DPID=$!
+sleep 0.5
+ZOMBIES=$(ps -o stat= --ppid "$DPID" 2>/dev/null | grep -c '^Z' || true)
+if [ "$ZOMBIES" -eq 0 ]
+then ok "no zombies under dock"
+else fail "no zombies under dock ($ZOMBIES)"
+fi
+wait "$DPID"
+
+# --- 8. usage errors -------------------------------------------------------
+/bin/dock            >/dev/null 2>&1; assert_eq 1 "$?" "no args -> nonzero"
+/bin/dock --nope true >/dev/null 2>&1; assert_eq 1 "$?" "bad flag -> nonzero"
+
+exit "$FAIL"

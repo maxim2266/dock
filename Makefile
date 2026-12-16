@@ -2,7 +2,7 @@ BIN    := dock
 CFILES := $(BIN).c
 CFLAGS := -s -Os -std=c11 -Wall -Wextra
 
-.PHONY: local static clean
+.PHONY: local static clean test
 
 # local build
 local: $(BIN)
@@ -18,3 +18,7 @@ static: $(BIN)
 # cleanup
 clean:
 	$(RM) $(BIN)
+
+# run tests
+test:
+	./run-tests
