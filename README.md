@@ -77,6 +77,22 @@ Options:
 * `make` to build the `dock` executable.
 * `make static` for a statically linked version (useful for containers).
 
+A dockerfile for `dock` usually looks like this (local build):
+```dockerfile
+# "dock" builder
+FROM    alpine:latest AS builder
+RUN     [ "apk", "add", "--no-cache", "gcc", "make", "musl-dev" ]
+WORKDIR /build
+COPY    ./Makefile ./*.c .
+RUN     [ "make", "static" ]
+
+# target container
+FROM    <whatever>
+COPY    --from=builder /build/dock /bin/dock
+<...>
+ENTRYPOINT [ "/bin/dock" ]    # maybe
+```
+
 ### License
 This software is licensed under the GNU General Public License v3.0. It is designed to execute
 and manage independent third-party programs. Those programs are separate works and are not

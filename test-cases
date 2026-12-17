@@ -89,7 +89,7 @@ fi
 wait "$DPID"
 
 # --- 8. usage errors -------------------------------------------------------
-/bin/dock            >/dev/null 2>&1; assert_eq 1 "$?" "no args -> nonzero"
+/bin/dock             >/dev/null 2>&1; assert_eq 1 "$?" "no args -> nonzero"
 /bin/dock --nope true >/dev/null 2>&1; assert_eq 1 "$?" "bad flag -> nonzero"
 
 exit "$FAIL"
