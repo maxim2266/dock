@@ -234,7 +234,7 @@ void send_signal(const pid_t pid, const int sig) {
 static
 const char usage_string[] =
 "Usage:\n"
-"  dock [opts...] CMD [args...]\n"
+"  dock [OPTS...] CMD [ARGS...]\n"
 "\n"
 "Start command CMD, and wait for it and all its descendants to complete,\n"
 "while forwarding signals and reaping zombies.\n"
@@ -244,6 +244,9 @@ const char usage_string[] =
 "      Forward signals to all processes, not just CMD.\n"
 "  -n,--notify\n"
 "      Send SIGHUP to all remaining processes when CMD terminates.\n"
+"  -e,--error-notify\n"
+"      Send SIGHUP to all remaining processes when CMD terminates with\n"
+"      non-zero exit code.\n"
 "  --append-log FILE\n"
 "      Redirect STDERR and append to the given FILE.\n"
 "  --replace-log FILE\n"
@@ -269,14 +272,15 @@ int main(int argc, char* argv[]) {
 		{ "replace-log", required_argument, NULL, LOG_REPLACE },
 		{ "rotate-log", required_argument, NULL, LOG_ROTATE },
 		{ "notify", no_argument, NULL, 'n' },
+		{ "error-notify", no_argument, NULL, 'e' },
 		{ 0 }
 	};
 
 	char* log_name = NULL;
 	enum logger_action log_act = LOG_STDERR;
-	int c, want_broadcast = 0, want_notify = 0;
+	int c, want_broadcast = 0, want_notify = 0, want_error = 0;
 
-	while ((c = getopt_long(argc, argv, "+:hvbn", long_options, NULL)) != -1) {
+	while ((c = getopt_long(argc, argv, "+:hvbne", long_options, NULL)) != -1) {
 		switch(c) {
 			case 'b':
 				// broadcast signals
@@ -286,6 +290,21 @@ int main(int argc, char* argv[]) {
 			case 'n':
 				// signal main exit
 				want_notify = 1;
+
+				if (want_error) {
+					log_warn("`-n` option overwrites `-e`");
+					want_error = 0;
+				}
+
+				break;
+
+			case 'e':
+				// signal main failure
+				if (want_notify)
+					log_warn("`-e` option is meaningless in the presence of `-n`");
+				else
+					want_error = 1;
+
 				break;
 
 			case LOG_APPEND:
@@ -393,7 +412,7 @@ int main(int argc, char* argv[]) {
 			if (pid == child_pid) {
 				child_pid = 0;
 				exit_code = status;
-				should_notify = want_notify;
+				should_notify = want_notify || (want_error && status);
 			}
 
 			log_info("pid %jd: exited with code %d", (intmax_t)pid, status);

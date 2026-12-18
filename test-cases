@@ -16,12 +16,12 @@ assert_eq() {
 	fi
 }
 
-# --- 1. exit code passthrough ---------------------------------------------
+# exit code passthrough ---------------------------------------------------------------------------
 /bin/dock /bin/true ; assert_eq 0 "$?" "exit code 0 passthrough"
 /bin/dock /bin/false; assert_eq 1 "$?" "exit code 1 passthrough"
 /bin/dock sh -c 'exit 42'; assert_eq 42 "$?" "exit code 42 passthrough"
 
-# --- 2. signal forwarding: handled signal yields child's exit code --------
+# signal forwarding: handled signal yields child's exit code --------------------------------------
 rm -f /tmp/term_ready
 /bin/dock sh -c 'trap "exit 0" TERM; touch /tmp/term_ready; while :; do sleep 0.1; done' &
 DPID=$!
@@ -30,7 +30,7 @@ kill -TERM "$DPID"
 wait "$DPID"
 assert_eq 0 "$?" "handled SIGTERM returns child's exit 0"
 
-# --- 3. wait for all descendants ------------------------------------------
+# wait for all descendants ------------------------------------------------------------------------
 T0=$(date +%s)
 /bin/dock sh -c 'sleep 2 & exit 0'
 T1=$(date +%s)
@@ -39,16 +39,34 @@ then ok "waits for backgrounded descendant"
 else fail "waits for backgrounded descendant (elapsed $((T1 - T0))s)"
 fi
 
-# --- 4. --notify sends SIGHUP to descendants on main exit -----------------
+# --notify sends SIGHUP to descendants on main exit -----------------------------------------------
 rm -f /tmp/hup_got
 /bin/dock --notify sh -c \
-    'sh -c "trap \"touch /tmp/hup_got; exit 0\" HUP; sleep 10" & sleep 0.3; exit 0'
+    'sh -c "trap \"touch /tmp/hup_got; exit 0\" HUP; sleep 1" & sleep 0.3; exit 0'
 if [ -e /tmp/hup_got ]
 then ok "--notify sends SIGHUP to descendants"
 else fail "--notify sends SIGHUP to descendants"
 fi
 
-# --- 5. log redirection: dock log and child stderr both go to file --------
+# --error-notify sends SIGHUP to descendants on main failure --------------------------------------
+rm -f /tmp/hup_got
+/bin/dock --error-notify sh -c \
+    'sh -c "trap \"touch /tmp/hup_got; exit 0\" HUP; sleep 1" & sleep 0.3; exit 5'
+if [ -e /tmp/hup_got ]
+then ok "--error-notify sends SIGHUP to descendants"
+else fail "--error-notify sends SIGHUP to descendants"
+fi
+
+# --error-notify skips SIGHUP on main success -----------------------------------------------------
+rm -f /tmp/hup_got
+/bin/dock --error-notify sh -c \
+    'sh -c "trap \"touch /tmp/hup_got; exit 0\" HUP; sleep 1" & sleep 0.3; exit 0'
+if [ -e /tmp/hup_got ]
+then fail "--error-notify skips SIGHUP on main success"
+else ok "--error-notify skips SIGHUP on main success"
+fi
+
+# log redirection: dock log and child stderr both go to file --------------------------------------
 rm -f /tmp/dock.log
 /bin/dock -vv --append-log /tmp/dock.log -v /bin/echo hi >/dev/null 2>&1
 if [ -s /tmp/dock.log ]
@@ -63,7 +81,7 @@ then ok "child stderr redirected to file"
 else fail "child stderr redirected to file"
 fi
 
-# --- 6. rotation: second run renames first log ----------------------------
+# log rotation: second run renames first log ------------------------------------------------------
 rm -f /tmp/rot.log
 # clean up any prior timestamped logs from earlier runs
 find /tmp -maxdepth 1 -name '20??-??-??_??-??-??-*.log' -delete
@@ -77,7 +95,7 @@ then ok "--rotate-log renamed previous log to $(basename "$ROTATED")"
 else fail "--rotate-log did not produce a timestamped log"
 fi
 
-# --- 7. zombie reaping -----------------------------------------------------
+# zombie reaping ----------------------------------------------------------------------------------
 /bin/dock sh -c 'for i in 1 2 3 4 5; do (sleep 0.1) & done; sleep 2' &
 DPID=$!
 sleep 0.5
@@ -88,7 +106,7 @@ else fail "no zombies under dock ($ZOMBIES)"
 fi
 wait "$DPID"
 
-# --- 8. usage errors -------------------------------------------------------
+# usage errors ------------------------------------------------------------------------------------
 /bin/dock             >/dev/null 2>&1; assert_eq 1 "$?" "no args -> nonzero"
 /bin/dock --nope true >/dev/null 2>&1; assert_eq 1 "$?" "bad flag -> nonzero"
 

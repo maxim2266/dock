@@ -49,7 +49,7 @@ In other words, it is not a `systemd` or `s6` replacement.
 ```
 ▶ ./dock --help
 Usage:
-  dock [opts...] CMD [args...]
+  dock [OPTS...] CMD [ARGS...]
 
 Start command CMD, and wait for it and all its descendants to complete,
 while forwarding signals and reaping zombies.
@@ -59,6 +59,9 @@ Options:
       Forward signals to all processes, not just CMD.
   -n,--notify
       Send SIGHUP to all remaining processes when CMD terminates.
+  -e,--error-notify
+      Send SIGHUP to all remaining processes when CMD terminates with
+      non-zero exit code.
   --append-log FILE
       Redirect STDERR and append to the given FILE.
   --replace-log FILE
