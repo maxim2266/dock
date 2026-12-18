@@ -75,19 +75,6 @@ enum logger_action {
 	LOG_ROTATE
 };
 
-// STDERR redirect
-static
-void redirect_stderr(const enum logger_action act, const char* const fname) {
-	const int
-		flags = O_WRONLY | O_CREAT | O_NOCTTY | ((act == LOG_APPEND) ? O_APPEND : O_TRUNC),
-		fd = open(fname, flags, 0600);
-
-	if (fd == -1 || dup2(fd, STDERR_FILENO) == -1)
-		die_errno("cannot open log file");
-
-	close(fd);
-}
-
 // log rotation
 static
 void rename_log_file(char* const arg) {
@@ -339,20 +326,26 @@ int main(int argc, char* argv[]) {
 		}
 	}
 
-	// validate options
+	// check if there is a command
 	if (optind >= argc)
 		die("missing command");
 
 	// STDERR redirect
-	switch (log_act) {
-		case LOG_STDERR:
-			break;
-		case LOG_ROTATE:
+	if (log_act != LOG_STDERR) {
+		if (log_act == LOG_ROTATE)
 			rename_log_file(log_name);
-			// fall through
-		default:
-			redirect_stderr(log_act, log_name);
-			break;
+
+		const int flags = O_WRONLY
+						| O_CREAT
+						| O_NOCTTY
+						| ((log_act == LOG_APPEND) ? O_APPEND : O_TRUNC);
+
+		const int fd = open(log_name, flags, 0600);
+
+		if (fd == -1 || dup2(fd, STDERR_FILENO) == -1)
+			die_errno("cannot open log file");
+
+		close(fd);
 	}
 
 	// make STDERR line-buffered
@@ -419,7 +412,7 @@ int main(int argc, char* argv[]) {
 		}
 
 		// exit when no more children left
-		if (pid < 0) {
+		if (pid == -1) {
 			if (errno == ECHILD)
 				return exit_code;
 

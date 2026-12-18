@@ -8,7 +8,7 @@ reaping zombie processes and forwarding Unix signals.
 ### Purpose
 In a Docker container an `init` process is **not** needed when there is only one process
 running, or that process can handle its child processes itself. Examples of scenarios where
-`init` is required are:
+`init` **is** required are:
 * There are multiple processes in the container, all started as traditional Unix daemons
   via a starter script. Here the container runtime only sees the starter script exiting quickly,
   so it considers the container finished and tears down the remaining processes (via `kill -9`).
@@ -34,7 +34,7 @@ The program forwards the following Unix signals:
 * SIGPWR
 
 By default, signals are forwarded only to the main command; use `--broadcast` to forward them
-to all descendant processes. Also, there is `--notify` option to send SIGHUP to all descendants
+to all descendant processes. Also, there are options to send SIGHUP to all descendants
 when the main command terminates.
 
 `dock` can redirect or rotate STDERR. By default `dock` writes its own log to STDERR and

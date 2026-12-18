@@ -3,4 +3,4 @@
 trap 'docker image rm -f dock-test' EXIT
 
 docker build -f test.dockerfile -t dock-test .
-docker run --rm dock-test
+docker run --network none --rm dock-test
