@@ -218,10 +218,17 @@ void send_signal(const pid_t pid, const int sig) {
 }
 
 // usage string
+#ifndef PROG
+#error "program name is not defined"
+#endif
+
+#define XSTR(x) #x
+#define STR(x) XSTR(x)
+
 static
 const char usage_string[] =
 "Usage:\n"
-"  dock [OPTS...] CMD [ARGS...]\n"
+"  " STR(PROG) " [OPTS...] CMD [ARGS...]\n"
 "\n"
 "Start command CMD, and wait for it and all its descendants to complete,\n"
 "while forwarding signals and reaping zombies.\n"
