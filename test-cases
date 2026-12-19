@@ -21,6 +21,10 @@ assert_eq() {
 /bin/dock /bin/false; assert_eq 1 "$?" "exit code 1 passthrough"
 /bin/dock sh -c 'exit 42'; assert_eq 42 "$?" "exit code 42 passthrough"
 
+# usage errors ------------------------------------------------------------------------------------
+/bin/dock             >/dev/null 2>&1; assert_eq 1 "$?" "no args -> nonzero"
+/bin/dock --nope true >/dev/null 2>&1; assert_eq 1 "$?" "bad flag -> nonzero"
+
 # signal forwarding: handled signal yields child's exit code --------------------------------------
 rm -f /tmp/term_ready
 /bin/dock sh -c 'trap "exit 0" TERM; touch /tmp/term_ready; while :; do sleep 0.1; done' &
@@ -96,18 +100,15 @@ else fail "--rotate-log did not produce a timestamped log"
 fi
 
 # zombie reaping ----------------------------------------------------------------------------------
-/bin/dock sh -c 'for i in 1 2 3 4 5; do (sleep 0.1) & done; sleep 2' &
+/bin/dock sh -c 'for i in 1 2 3 4 5; do (sleep 0.1 &) done; sleep 2' &
 DPID=$!
 sleep 0.5
 ZOMBIES=$(ps -o stat= --ppid "$DPID" 2>/dev/null | grep -c '^Z' || true)
 if [ "$ZOMBIES" -eq 0 ]
-then ok "no zombies under dock"
-else fail "no zombies under dock ($ZOMBIES)"
+then ok "no zombies"
+else fail "zombies: $ZOMBIES"
 fi
 wait "$DPID"
 
-# usage errors ------------------------------------------------------------------------------------
-/bin/dock             >/dev/null 2>&1; assert_eq 1 "$?" "no args -> nonzero"
-/bin/dock --nope true >/dev/null 2>&1; assert_eq 1 "$?" "bad flag -> nonzero"
-
+# all done
 exit "$FAIL"
