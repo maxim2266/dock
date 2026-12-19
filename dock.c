@@ -218,12 +218,19 @@ void send_signal(const pid_t pid, const int sig) {
 }
 
 // usage string
+#define XSTR(x) #x
+#define STR(x) XSTR(x)
+
 #ifndef PROG
 #error "program name is not defined"
 #endif
 
-#define XSTR(x) #x
-#define STR(x) XSTR(x)
+#ifndef VER
+#error "version string is not defined"
+#endif
+
+_Static_assert(sizeof(STR(VER)) > 1, "version string is empty");
+_Static_assert(sizeof(STR(PROG)) > 1, "program name string is empty");
 
 static
 const char usage_string[] =
@@ -251,6 +258,8 @@ const char usage_string[] =
 "      \"YYYY-MM-DD_hh-mm-ss-nnnnnnnnn.log\".\n"
 "  -v,--verbose\n"
 "      More verbose output; may be given more than once.\n"
+"  --version\n"
+"      Show version and exit.\n"
 "  -h,--help\n"
 "      Show this help and exit.\n";
 
@@ -267,6 +276,7 @@ int main(int argc, char* argv[]) {
 		{ "rotate-log", required_argument, NULL, LOG_ROTATE },
 		{ "notify", no_argument, NULL, 'n' },
 		{ "error-notify", no_argument, NULL, 'e' },
+		{ "version", no_argument, NULL, 'V' },
 		{ 0 }
 	};
 
@@ -321,6 +331,10 @@ int main(int argc, char* argv[]) {
 				// help
 				(void)!write(STDERR_FILENO, usage_string, sizeof(usage_string) - 1);
 				return EXIT_FAILURE;
+
+			case 'V':
+				// version
+				return write(STDERR_FILENO, STR(VER) "\n", sizeof(STR(VER))) != sizeof(STR(VER));
 
 			case '?':
 				die("unrecognised option `%s`", argv[optind - 1]);

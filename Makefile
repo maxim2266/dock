@@ -7,8 +7,8 @@ CFLAGS := -s -Os -std=c11 -Wall -Wextra
 # local build
 local: $(BIN)
 
-$(BIN): $(CFILES)
-	$(CC) $(CFLAGS) -DPROG=$@ -o $@ $(CFILES)
+$(BIN): $(CFILES) ./version
+	$(CC) $(CFLAGS) -DPROG=$@ -DVER=$(shell ./version) -o $@ $(CFILES)
 	chmod 0711 $@
 
 # build with static linking (used inside containers)

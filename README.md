@@ -72,6 +72,8 @@ Options:
       "YYYY-MM-DD_hh-mm-ss-nnnnnnnnn.log".
   -v,--verbose
       More verbose output; may be given more than once.
+  --version
+      Show version and exit.
   -h,--help
       Show this help and exit.
 ```
@@ -84,10 +86,10 @@ A dockerfile for `dock` usually looks like this (local build):
 ```dockerfile
 # "dock" builder
 FROM    alpine:latest AS builder
-RUN     [ "apk", "add", "--no-cache", "gcc", "make", "musl-dev" ]
+RUN     [ "apk", "add", "--no-cache", "gcc", "make", "musl-dev", "git" ]
 WORKDIR /build
-COPY    ./Makefile ./*.c .
-RUN     [ "make", "static" ]
+COPY    . .
+RUN     [ "make", "clean", "static" ]
 
 # target container
 FROM    <whatever>
