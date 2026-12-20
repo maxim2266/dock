@@ -263,8 +263,18 @@ const char usage_string[] =
 "  -h,--help\n"
 "      Show this help and exit.\n";
 
+static __attribute__((noreturn))
+void usage_exit(void) {
+	(void)!write(STDERR_FILENO, usage_string, sizeof(usage_string) - 1);
+	exit(EXIT_FAILURE);
+}
+
 // the program
 int main(int argc, char* argv[]) {
+	// display usage string if no parameters given
+	if (argc == 1)
+		usage_exit();
+
 	// parse options
 	static
 	const struct option long_options[] = {
@@ -329,8 +339,7 @@ int main(int argc, char* argv[]) {
 
 			case 'h':
 				// help
-				(void)!write(STDERR_FILENO, usage_string, sizeof(usage_string) - 1);
-				return EXIT_FAILURE;
+				usage_exit();
 
 			case 'V':
 				// version
